@@ -157,6 +157,31 @@ def _bound_metadata(val: Any, *, depth: int = 0, _budget: list[int] | None = Non
     return val
 
 
+def _check_json_nesting_depth(text: str, max_depth: int = 64) -> None:
+    """Reject JSON documents nested deeper than max_depth before parsing."""
+    depth = 0
+    in_string = False
+    escaped = False
+    for ch in text:
+        if in_string:
+            if escaped:
+                escaped = False
+            elif ch == "\\":
+                escaped = True
+            elif ch == '"':
+                in_string = False
+        elif ch == '"':
+            in_string = True
+        elif ch == "[" or ch == "{":
+            depth += 1
+            if depth > max_depth:
+                raise ValueError(
+                    f"Invalid or deeply nested JSON report: nesting depth exceeds {max_depth}"
+                )
+        elif ch == "]" or ch == "}":
+            depth = max(0, depth - 1)
+
+
 def _load_report_json(path: Path) -> ScanReport:
     """Safely load and validate a SentinelDesk JSON report file."""
     check_safe_path(path)
@@ -166,6 +191,7 @@ def _load_report_json(path: Path) -> ScanReport:
     except UnicodeDecodeError as exc:
         raise ValueError(f"JSON report is not valid UTF-8: {exc}") from exc
 
+    _check_json_nesting_depth(text)
     try:
         data = json.loads(
             text,
