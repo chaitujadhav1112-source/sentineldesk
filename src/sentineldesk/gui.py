@@ -9,11 +9,20 @@ import queue
 import re
 import stat
 import threading
-import tkinter as tk
 import webbrowser
 from datetime import datetime
 from pathlib import Path
-from tkinter import filedialog, messagebox, ttk
+
+try:
+    import tkinter as tk
+    from tkinter import filedialog, messagebox, ttk
+    _TK_IMPORT_ERROR: Exception | None = None
+except ImportError as _exc:  # Headless Linux / Python builds without libtk
+    tk = None  # type: ignore[assignment]
+    filedialog = None  # type: ignore[assignment]
+    messagebox = None  # type: ignore[assignment]
+    ttk = None  # type: ignore[assignment]
+    _TK_IMPORT_ERROR = _exc
 from typing import Any
 
 from sentineldesk import __version__
@@ -1405,6 +1414,11 @@ class SentinelDeskApp:
 
 def launch_gui(preload_report: Path | None = None) -> None:
     """Launch the SentinelDesk dark-slate Tkinter desktop application."""
+    if tk is None:
+        raise RuntimeError(
+            "Tkinter is not available in this Python installation. "
+            "Install python3-tk (or use the SentinelDesk CLI)."
+        ) from _TK_IMPORT_ERROR
     root = tk.Tk()
     SentinelDeskApp(root, preload_report=preload_report)
     root.mainloop()
